@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="RAG Console - Retrieval-Augmented Generation Pipeline Interface for document management, chat, and configuration.">
+    <title>RAG Console</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="index.css?v=2">
+</head>
+<body>
+    <!-- ==================== SIDEBAR ==================== -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-logo">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+                    <line x1="8" y1="21" x2="16" y2="21"/>
+                    <line x1="12" y1="17" x2="12" y2="21"/>
+                </svg>
+                <span class="sidebar-title">RAG CONSOLE</span>
+            </div>
+            <button class="new-chat-btn" id="new-chat-btn">+ NEW CHAT</button>
+        </div>
+
+        <div class="sidebar-chats" id="sidebar-chats">
+            <!-- Chat items will be rendered by JS -->
+        </div>
+
+        <div class="sidebar-footer">
+            <div class="sidebar-divider"></div>
+            <button class="sidebar-settings-btn" id="sidebar-settings-btn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="3"/>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                </svg>
+                <span>[ SETTINGS ]</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <main class="main-content" id="main-content">
+
+        <!-- ========== CHAT VIEW ========== -->
+        <div class="view view-chat active" id="view-chat">
+            <!-- Chat Top Bar -->
+            <div class="chat-topbar" id="chat-topbar">
+                <div class="chat-topbar-left">
+                    <button class="back-btn" id="chat-back-btn" title="Back to projects">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="19" y1="12" x2="5" y2="12"/>
+                            <polyline points="12 19 5 12 12 5"/>
+                        </svg>
+                    </button>
+                    <div class="chat-topbar-breadcrumb">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                        </svg>
+                        <span class="breadcrumb-project" id="breadcrumb-project">API DOCUMENTATION V2</span>
+                        <span class="breadcrumb-sep">/</span>
+                        <span class="breadcrumb-chat" id="breadcrumb-chat">chat</span>
+                    </div>
+                </div>
+                <div class="chat-topbar-right">
+                    <div class="project-dropdown-container">
+                        <div class="project-selector" id="project-selector">
+                            <span class="project-indicator"></span>
+                            <span class="project-name" id="project-selector-name">API_Doc_v2</span>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="6 9 12 15 18 9"/>
+                            </svg>
+                        </div>
+                        <div class="project-dropdown-menu" id="project-dropdown-menu">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chat Messages Area -->
+            <div class="chat-messages" id="chat-messages">
+                <!-- Messages rendered by JS -->
+            </div>
+
+            <!-- Chat Input -->
+            <div class="chat-input-container">
+                <div class="chat-input-wrapper">
+                    <input type="text" class="chat-input" id="chat-input" placeholder="What were the primary drivers for revenue growth in...">
+                    <button class="chat-send-btn" id="chat-send-btn">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="22" y1="2" x2="11" y2="13"/>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== CITATION PANEL (Overlay) ========== -->
+        <div class="citation-panel" id="citation-panel">
+            <div class="citation-panel-header">
+                <h2 class="citation-panel-title">CITATION DETAILS</h2>
+                <button class="citation-close-btn" id="citation-close-btn">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="citation-panel-body">
+                <div class="citation-doc-info">
+                    <div class="citation-doc-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                            <polyline points="14 2 14 8 20 8"/>
+                            <line x1="16" y1="13" x2="8" y2="13"/>
+                            <line x1="16" y1="17" x2="8" y2="17"/>
+                            <polyline points="10 9 9 9 8 9"/>
+                        </svg>
+                    </div>
+                    <div class="citation-doc-meta">
+                        <span class="citation-doc-name" id="citation-doc-name">Q3_Financial_Report.pdf</span>
+                        <span class="citation-doc-location" id="citation-doc-location">PAGE 14, PARAGRAPH 2</span>
+                    </div>
+                </div>
+
+                <div class="citation-badges">
+                    <span class="citation-badge relevance" id="citation-relevance">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                            <polyline points="22 4 12 14.01 9 11.01"/>
+                        </svg>
+                        98% RELEVANCE
+                    </span>
+                    <span class="citation-badge doctype" id="citation-doctype">PDF DOCUMENT</span>
+                </div>
+
+                <div class="citation-source">
+                    <span class="citation-source-label">EXTRACTED SOURCE TEXT</span>
+                    <div class="citation-source-text" id="citation-source-text">
+                        "During the third quarter, the company experienced substantial topline growth. The primary drivers for this revenue growth were a <mark>24% increase in enterprise software subscriptions</mark> and the successful, ahead-of-schedule expansion into the APAC market. Concurrently, operational efficiencies implemented in Q2 realized their full effect, reducing overall overhead by 4% quarter-over-quarter."
+                    </div>
+                </div>
+            </div>
+
+            <div class="citation-panel-footer">
+                <button class="btn-open-doc" id="btn-open-doc">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                        <polyline points="15 3 21 3 21 9"/>
+                        <line x1="10" y1="14" x2="21" y2="3"/>
+                    </svg>
+                    OPEN FULL DOCUMENT
+                </button>
+            </div>
+        </div>
+
+        <!-- ========== PIPELINE SETTINGS VIEW ========== -->
+        <div class="view view-pipeline-settings" id="view-pipeline-settings">
+            <div class="pipeline-topbar">
+                <div class="pipeline-topbar-left">
+                    <button class="back-btn" id="pipeline-back-btn">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="19" y1="12" x2="5" y2="12"/>
+                            <polyline points="12 19 5 12 12 5"/>
+                        </svg>
+                    </button>
+                    <div class="pipeline-breadcrumb">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                        </svg>
+                        <span class="breadcrumb-project">API DOCUMENTATION V2</span>
+                        <span class="breadcrumb-sep">/</span>
+                        <span class="breadcrumb-page">config</span>
+                    </div>
+                </div>
+                <div class="pipeline-topbar-right">
+                    <div class="project-dropdown-container">
+                        <div class="project-selector">
+                            <span class="project-indicator"></span>
+                            <span class="project-name">API_Doc_v2</span>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="6 9 12 15 18 9"/>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pipeline-content">
+                <h1 class="pipeline-title">PIPELINE SETTINGS</h1>
+                <div class="pipeline-subtitle">
+                    <div class="pipeline-subtitle-bar"></div>
+                    <p>Configure RAG parameters for the current project context. Changes apply immediately to subsequent retrievals.</p>
+                </div>
+
+                <div class="pipeline-form">
+                    <!-- Generation Model -->
+                    <div class="form-group">
+                        <label class="form-label">GENERATION MODEL</label>
+                        <div class="form-select-wrapper">
+                            <select class="form-select" id="generation-model">
+                                <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+                                <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+                            </select>
+                            <svg class="form-select-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="6 9 12 15 18 9"/>
+                            </svg>
+                        </div>
+                        <span class="form-hint">MODEL USED FOR FINAL SYNTHESIS. AFFECTS COST AND LATENCY.</span>
+                    </div>
+
+                    <!-- Gemini API Key -->
+                    <div class="form-group">
+                        <label class="form-label">GEMINI API KEY</label>
+                        <input type="password" class="form-input" id="api-key-input" placeholder="AIzaSy...">
+                        <span class="form-hint">REQUIRED FOR GENERATION. STORED LOCALLY IN BROWSER.</span>
+                    </div>
+
+                    <!-- Embedding Model -->
+                    <div class="form-group">
+                        <label class="form-label">EMBEDDING MODEL</label>
+                        <input type="text" class="form-input" id="embedding-model" value="BAAI/bge-small-en-v1.5" disabled>
+                        <span class="form-hint">MUST MATCH THE DIMENSION OF THE TARGET VECTOR DATABASE INDEX.</span>
+                    </div>
+
+                    <!-- Retrieval Top-K -->
+                    <div class="form-group">
+                        <div class="form-label-row">
+                            <label class="form-label">RETRIEVAL TOP-K</label>
+                            <span class="form-value-badge" id="topk-value">K=5</span>
+                        </div>
+                        <div class="form-slider-wrapper">
+                            <input type="range" class="form-slider" id="topk-slider" min="1" max="20" value="5">
+                        </div>
+                        <div class="form-slider-labels">
+                            <span>01</span>
+                            <span>20</span>
+                        </div>
+                    </div>
+
+                    <!-- System Prompt -->
+                    <div class="form-group">
+                        <label class="form-label">SYSTEM PROMPT</label>
+                        <div class="form-textarea-wrapper">
+                            <textarea class="form-textarea" id="system-prompt" rows="12">You are an expert technical assistant with deep knowledge of the provided documentation context.
+
+Your task is to answer user queries based STRICTLY on the retrieved context chunks provided below.
+
+Rules:
+1. If the answer is not contained within the provided context, state explicitly: "I cannot answer this based on the available documentation."
+2. Do not hallucinate or rely on outside knowledge.
+3. Use markdown formatting for readability.
+4. When writing code, ensure it is complete and runnable.
+
+Context provided below:
+{context}</textarea>
+                            <button class="textarea-format-btn" title="Format">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <line x1="21" y1="10" x2="3" y2="10"/>
+                                    <line x1="21" y1="6" x2="3" y2="6"/>
+                                    <line x1="21" y1="14" x2="3" y2="14"/>
+                                    <line x1="21" y1="18" x2="3" y2="18"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Save Button -->
+                    <div class="form-actions-center">
+                        <button class="btn-save-config" id="btn-save-config">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                                <polyline points="17 21 17 13 7 13 7 21"/>
+                                <polyline points="7 3 7 8 15 8"/>
+                            </svg>
+                            SAVE CONFIGURATION
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== PROJECT SETTINGS VIEW ========== -->
+        <div class="view view-project-settings" id="view-project-settings">
+            <div class="project-settings-topbar">
+                <button class="back-btn-square" id="project-settings-back-btn">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="19" y1="12" x2="5" y2="12"/>
+                        <polyline points="12 19 5 12 12 5"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="project-settings-container">
+                <div class="project-settings-card">
+                    <div class="project-settings-header">
+                        <div>
+                            <h1 class="project-settings-title">PROJECT SETTINGS</h1>
+                            <p class="project-settings-desc">Manage data ingestion and pipeline configuration for this workspace.</p>
+                        </div>
+                        <button class="project-settings-close" id="project-settings-close">[X]</button>
+                    </div>
+
+                    <div class="project-settings-divider"></div>
+
+                    <div class="project-settings-section">
+                        <h2 class="section-number-title">01. EXISTING DOCUMENTS</h2>
+                        <div class="existing-docs-list" id="existing-docs-list">
+                            <!-- Populated by JS -->
+                            <div class="existing-doc-item" style="opacity: 0.5;">
+                                <span class="existing-doc-name">Loading...</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="project-settings-divider" style="margin: 24px 0;"></div>
+
+                    <div class="project-settings-section">
+                        <h2 class="section-number-title">02. DATA INGESTION</h2>
+
+                        <div class="file-upload-zone" id="file-upload-zone">
+                            <input type="file" id="file-input" multiple accept=".pdf" hidden>
+                            <div class="upload-icon">
+                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                    <polyline points="17 8 12 3 7 8"/>
+                                    <line x1="12" y1="3" x2="12" y2="15"/>
+                                </svg>
+                            </div>
+                            <span class="upload-text">DRAG AND DROP PDFS HERE</span>
+                            <span class="upload-subtext">[ or click to browse files ]</span>
+                        </div>
+
+                        <!-- Uploaded files list -->
+                        <div class="uploaded-files" id="uploaded-files">
+                            <!-- Files listed by JS -->
+                        </div>
+
+                        <!-- Progress bar -->
+                        <div class="ingestion-progress" id="ingestion-progress">
+                            <div class="progress-header">
+                                <span class="progress-label">
+                                    <svg class="progress-spinner" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+                                    </svg>
+                                    INGESTING VECTORS...
+                                </span>
+                                <span class="progress-percent" id="progress-percent">45%</span>
+                            </div>
+                            <div class="progress-bar-track">
+                                <div class="progress-bar-fill" id="progress-bar-fill" style="width: 45%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="project-settings-actions">
+                        <button class="btn-cancel" id="btn-cancel">CANCEL</button>
+                        <button class="btn-save-settings" id="btn-save-settings">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                                <polyline points="17 21 17 13 7 13 7 21"/>
+                                <polyline points="7 3 7 8 15 8"/>
+                            </svg>
+                            SAVE SETTINGS
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>
