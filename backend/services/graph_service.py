@@ -8,11 +8,15 @@ Builds and queries a knowledge graph alongside the vector indices:
      → multi-hop traversal over RELATED edges → chunks that enrich vector results
 
 Graph model:
-  (:Entity {key, name, type, project_id})-[:MENTIONED_IN]->(:Chunk {id, document_id, project_id, page, chunk_index})
+  (:Entity {key, name, norm, type, project_id, mentions})-[:MENTIONED_IN]->(:Chunk {id, document_id, project_id, page, chunk_index})
   (:Entity)-[:RELATED {type, document_id}]->(:Entity)
 
 Everything here is best-effort: if Neo4j or Gemini is unavailable, callers get
 None / [] and the pipeline falls back to vector-only retrieval.
+
+Hub entities (mentioned in more than GRAPH_HUB_MENTION_LIMIT chunks, e.g. a
+product name repeated on every page) are never seeds or traversal hops: they
+connect everything, add noise, and make multi-hop expansion explode.
 """
 import logging
 import os
@@ -24,6 +28,7 @@ from pydantic import BaseModel
 from backend.config import (
     NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD,
     GRAPH_EXTRACTION_BATCH, GRAPH_MAX_HOPS, GRAPH_EXPANSION_LIMIT,
+    GRAPH_HUB_MENTION_LIMIT,
 )
 
 logger = logging.getLogger(__name__)
@@ -32,7 +37,8 @@ EXTRACTION_MODEL = "gemini-2.5-flash"
 MAX_CHUNK_CHARS = 4000             # Truncate long chunks sent for extraction
 MIN_ENTITY_NAME_LEN = 3            # Skip short names like "AI" when matching questions
 MAX_SEED_ENTITIES = 15
-PATHS_PER_SEED = 200               # Caps traversal fan-out from hub entities
+PATHS_PER_SEED = 200               # Caps entities reached from one seed
+CHUNKS_PER_ENTITY = 10             # Caps chunks one reached entity contributes
 RETRY_DELAYS = [10, 30, 60]        # Seconds, for Gemini rate limits (429); runs in the background
 DRIVER_RETRY_SECONDS = 30          # Don't hammer an unreachable Neo4j
 
@@ -232,6 +238,18 @@ def _write_graph(tx, project_id, document_id, chunk_rows, mention_rows, relation
         """,
         rows=relation_rows, document_id=document_id,
     )
+    _refresh_mention_counts(tx, project_id)
+
+
+def _refresh_mention_counts(tx, project_id: str):
+    """Store each entity's chunk-mention count, used to skip hub entities."""
+    tx.run(
+        """
+        MATCH (e:Entity {project_id: $project_id})
+        SET e.mentions = COUNT { (e)-[:MENTIONED_IN]->() }
+        """,
+        project_id=project_id,
+    )
 
 
 def _extract_graph(chunks: list[dict], api_key: str) -> dict[str, ChunkGraph]:
@@ -316,11 +334,11 @@ def find_related_chunk_ids(query: str, project_id: str, seed_chunk_ids: list[str
                 records = session.run(
                     """
                     MATCH (e:Entity)-[:MENTIONED_IN]->(c:Chunk)
-                    WHERE c.id IN $chunk_ids
-                    RETURN e.key AS key, count(c) AS hits
-                    ORDER BY hits DESC
+                    WHERE c.id IN $chunk_ids AND e.mentions <= $hub_limit
+                    RETURN e.key AS key, count(c) AS hits, e.mentions AS mentions
+                    ORDER BY hits DESC, mentions ASC
                     """,
-                    chunk_ids=seed_chunk_ids,
+                    chunk_ids=seed_chunk_ids, hub_limit=GRAPH_HUB_MENTION_LIMIT,
                 )
                 for r in records:
                     if r["key"] not in seed_keys:
@@ -334,20 +352,28 @@ def find_related_chunk_ids(query: str, project_id: str, seed_chunk_ids: list[str
                 f"""
                 MATCH (s:Entity) WHERE s.key IN $seed_keys
                 CALL (s) {{
-                    MATCH p = (s)-[:RELATED*0..{int(GRAPH_MAX_HOPS)}]-(e:Entity)
-                    RETURN e, length(p) AS hops
+                    // Quantified path: the hub filter prunes during expansion
+                    MATCH p = (s) ((:Entity)-[:RELATED]-(n:Entity WHERE n.mentions <= $hub_limit)){{0,{int(GRAPH_MAX_HOPS)}}} (e:Entity)
+                    WITH e, min(length(p)) AS hops
+                    RETURN e, hops
+                    ORDER BY hops ASC
                     LIMIT {int(PATHS_PER_SEED)}
                 }}
-                MATCH (e)-[:MENTIONED_IN]->(c:Chunk)
-                WHERE c.project_id = $project_id
-                  AND NOT c.id IN $exclude_ids
-                  AND ($document_id IS NULL OR c.document_id = $document_id)
+                CALL (e) {{
+                    MATCH (e)-[:MENTIONED_IN]->(c:Chunk)
+                    WHERE c.project_id = $project_id
+                      AND NOT c.id IN $exclude_ids
+                      AND ($document_id IS NULL OR c.document_id = $document_id)
+                    RETURN c
+                    LIMIT {int(CHUNKS_PER_ENTITY)}
+                }}
                 RETURN c.id AS chunk_id, min(hops) AS hops, count(DISTINCT s) AS seeds
                 ORDER BY hops ASC, seeds DESC
                 LIMIT $limit
                 """,
                 seed_keys=seed_keys,
                 project_id=project_id,
+                hub_limit=GRAPH_HUB_MENTION_LIMIT,
                 exclude_ids=list(exclude_ids),
                 document_id=document_id,
                 limit=limit,
@@ -372,9 +398,11 @@ def _question_entity_keys(session, query: str, project_id: str) -> list[str]:
         """
         MATCH (e:Entity {project_id: $project_id})
         WHERE size(e.norm) >= $min_len AND $question CONTAINS e.norm
+          AND e.mentions <= $hub_limit
         RETURN e.key AS key, e.norm AS norm
         """,
         project_id=project_id, question=norm_query, min_len=MIN_ENTITY_NAME_LEN,
+        hub_limit=GRAPH_HUB_MENTION_LIMIT,
     )
     padded = f" {norm_query} "
     matches = [r for r in records if f" {r['norm']} " in padded]
@@ -392,9 +420,15 @@ def delete_document_graph(document_id: str):
         if driver is None:
             return
         with driver.session() as session:
+            record = session.run(
+                "MATCH (c:Chunk {document_id: $id}) RETURN c.project_id AS pid LIMIT 1",
+                id=document_id,
+            ).single()
             session.run("MATCH (c:Chunk {document_id: $id}) DETACH DELETE c", id=document_id)
             session.run("MATCH ()-[r:RELATED {document_id: $id}]->() DELETE r", id=document_id)
             session.run("MATCH (e:Entity) WHERE NOT (e)-[:MENTIONED_IN]->() DETACH DELETE e")
+            if record:
+                session.execute_write(_refresh_mention_counts, record["pid"])
     except Exception as e:
         logger.warning(f"Could not delete graph for document {document_id}: {e}")
 

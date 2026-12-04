@@ -38,6 +38,7 @@ NEO4J_PASSWORD = os.environ.get("NEO4J_PASSWORD", "")
 GRAPH_EXTRACTION_BATCH = 8         # Chunks per Gemini extraction call
 GRAPH_MAX_HOPS = 2                 # Multi-hop traversal depth at query time
 GRAPH_EXPANSION_LIMIT = 3          # Max extra chunks the graph adds per query
+GRAPH_HUB_MENTION_LIMIT = 50       # Entities in more chunks than this are hubs: never seeds or hops
 
 # ── Server ─────────────────────────────────────────────
 API_HOST = "0.0.0.0"
