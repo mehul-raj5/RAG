@@ -12,7 +12,7 @@ import threading
 from pathlib import Path
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException, UploadFile, File, BackgroundTasks
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form, BackgroundTasks
 
 from backend import database as db
 from backend.config import PROJECTS_DIR, ALLOWED_EXTENSIONS, MAX_UPLOAD_SIZE_MB
@@ -49,6 +49,7 @@ def upload_document(
     project_id: str,
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
+    api_key: str | None = Form(None),
 ):
     """
     Upload a PDF document to a project.
@@ -124,8 +125,8 @@ def upload_document(
 
     job = db.create_ingestion_job(job_id=job_id, document_id=doc_id)
 
-    # Queue background ingestion
-    background_tasks.add_task(_run_ingestion, doc_id, job_id)
+    # Queue background ingestion (the Gemini key is passed in memory, never stored)
+    background_tasks.add_task(_run_ingestion, doc_id, job_id, api_key)
 
     logger.info(f"Document uploaded: {filename} (ID: {doc_id}, Job: {job_id})")
 
@@ -197,6 +198,10 @@ def delete_document(project_id: str, document_id: str):
     from backend.services.vector_store import delete_document_vectors
     delete_document_vectors(document_id)
 
+    # Delete the document's knowledge-graph nodes and relations
+    from backend.services.graph_service import delete_document_graph
+    delete_document_graph(document_id)
+
     # Delete filesystem data
     doc_dir = PROJECTS_DIR / project_id / document_id
     if doc_dir.exists():
@@ -222,7 +227,7 @@ def get_ingestion_status(job_id: str):
 
 # ── Background Ingestion ──────────────────────────────
 
-def _run_ingestion(document_id: str, job_id: str):
+def _run_ingestion(document_id: str, job_id: str, api_key: str | None = None):
     """
     Background task: run the full parsing pipeline.
     Updates job status and document record as it progresses.
@@ -235,7 +240,7 @@ def _run_ingestion(document_id: str, job_id: str):
         db.update_document(document_id, status="processing")
 
         # Run the parsing pipeline
-        result = parse_document(document_id, job_id)
+        result = parse_document(document_id, job_id, api_key=api_key)
 
         # Update document with results
         db.update_document(

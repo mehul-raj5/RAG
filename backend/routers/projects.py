@@ -84,5 +84,9 @@ def delete_project(project_id: str):
     if project_dir.exists():
         shutil.rmtree(project_dir)
 
+    # Delete the project's knowledge graph
+    from backend.services.graph_service import delete_project_graph
+    delete_project_graph(project_id)
+
     # Delete from DB (cascades to documents, images, jobs)
     db.delete_project(project_id)

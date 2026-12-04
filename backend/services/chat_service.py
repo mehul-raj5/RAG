@@ -3,7 +3,8 @@ RAG Pipeline — Chat Service (Runtime RAG Coordinator)
 
 Orchestrates the full retrieval-augmented generation flow:
   1. Dual-embed the user query (BGE text + CLIP text)
-  2. Parallel scoped retrieval from both ChromaDB collections
+  2. Parallel scoped retrieval from both ChromaDB collections,
+     enriched by multi-hop traversal of the Neo4j knowledge graph
   3. Context reconciliation — sort by page number
   4. Multi-modal LLM prompt assembly (text + base64 images)
   5. Generation via Google Gemini API (google-genai SDK)
@@ -16,7 +17,7 @@ from google import genai
 from google.genai import types
 
 from backend.services.embedding_service import EmbeddingService
-from backend.services import vector_store
+from backend.services import vector_store, graph_service
 
 logger = logging.getLogger(__name__)
 
@@ -93,7 +94,22 @@ def chat(query: str, project_id: str, document_id: str = None,
         text_results = [r for r in text_results if r["metadata"].get("document_id") == document_id]
         image_results = [r for r in image_results if r["metadata"].get("document_id") == document_id]
 
-    logger.info(f"[RAG] Retrieved {len(text_results)} text chunks, {len(image_results)} image chunks")
+    # ── Step 2b: Knowledge-Graph Expansion ────────────
+    # Multi-hop traversal from entities in the question and the top vector
+    # hits adds related chunks the embedding search missed.
+    vector_ids = [r["id"] for r in text_results]
+    graph_chunk_ids = graph_service.find_related_chunk_ids(
+        query,
+        project_id=project_id,
+        seed_chunk_ids=vector_ids,
+        exclude_ids=set(vector_ids),
+        document_id=document_id,
+    )
+    graph_results = vector_store.get_text_chunks(graph_chunk_ids, text_query_embedding)
+    text_results = text_results + graph_results
+
+    logger.info(f"[RAG] Retrieved {len(text_results)} text chunks "
+                f"({len(graph_results)} via graph), {len(image_results)} image chunks")
 
     # ── Step 3: Context Reconciliation ────────────────
     all_results = []

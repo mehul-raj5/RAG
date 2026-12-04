@@ -511,6 +511,9 @@ async function uploadAndIngest(files) {
             // Upload via API
             const formData = new FormData();
             formData.append('file', file);
+            // Gemini key for knowledge-graph extraction during ingestion
+            const graphKey = localStorage.getItem('gemini_api_key') || '';
+            if (graphKey) formData.append('api_key', graphKey);
 
             const uploadRes = await fetch(
                 `${API_BASE}/projects/${state.currentProject.id}/documents`,

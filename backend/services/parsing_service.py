@@ -19,7 +19,7 @@ from backend import database as db
 logger = logging.getLogger(__name__)
 
 
-def parse_document(document_id: str, job_id: str) -> dict:
+def parse_document(document_id: str, job_id: str, api_key: str = None) -> dict:
     """
     Run the full ingestion pipeline for a document:
       1. Docling parse → Markdown (0-30%)
@@ -27,8 +27,11 @@ def parse_document(document_id: str, job_id: str) -> dict:
       3. Merge markdown + images (45-50%)
       4. Chunking → text/table/image chunks (50-65%)
       5. Embedding → BGE text + CLIP images (65-85%)
-      6. Vector indexing → ChromaDB (85-95%)
-      7. Finalize (95-100%)
+      6. Vector indexing → ChromaDB (85-90%)
+      7. Knowledge graph → Neo4j entities + relations (90-95%)
+      8. Finalize (95-100%)
+
+    api_key: Gemini key for entity extraction (held in memory only).
 
     Returns dict with markdown_path, images, chunks, page_count.
     """
@@ -137,6 +140,17 @@ def parse_document(document_id: str, job_id: str) -> dict:
 
     if image_chunks and image_embeddings:
         add_image_chunks(image_chunks, image_embeddings)
+
+    db.update_ingestion_job(job_id, progress=90)
+
+    # ── Phase 7: Knowledge Graph (best-effort) ────────
+    # Entity/relation extraction → Neo4j. Skipped without failing the job
+    # if Neo4j or the Gemini key is unavailable.
+    logger.info(f"[{document_id}] Phase 7: Building knowledge graph...")
+
+    from backend.services.graph_service import build_document_graph
+
+    build_document_graph(document_id, doc["project_id"], text_table_chunks, api_key=api_key)
 
     db.update_ingestion_job(job_id, progress=95)
 

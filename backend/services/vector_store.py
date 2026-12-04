@@ -212,6 +212,39 @@ def search_all(text_query_embedding: list[float],
     }
 
 
+def get_text_chunks(chunk_ids: list[str], query_embedding: list[float]) -> list[dict]:
+    """
+    Fetch text/table chunks by id (e.g. chunks found via the knowledge graph)
+    and score them against the query like a vector hit.
+
+    Embeddings are L2-normalized, so cosine similarity is the dot product —
+    the same relevance scale search_text reports.
+    """
+    if not chunk_ids:
+        return []
+
+    collection = _get_text_collection()
+    results = collection.get(
+        ids=chunk_ids,
+        include=["documents", "metadatas", "embeddings"],
+    )
+
+    by_id = {}
+    for i, chunk_id in enumerate(results.get("ids", [])):
+        embedding = results["embeddings"][i]
+        similarity = float(sum(a * b for a, b in zip(query_embedding, embedding)))
+        by_id[chunk_id] = {
+            "id": chunk_id,
+            "content": results["documents"][i],
+            "metadata": results["metadatas"][i],
+            "distance": round(1.0 - similarity, 4),
+            "relevance": round(similarity, 4),
+        }
+
+    # Keep the caller's (graph) ranking
+    return [by_id[c] for c in chunk_ids if c in by_id]
+
+
 # ── Delete ─────────────────────────────────────────────
 
 def delete_document_vectors(document_id: str):
